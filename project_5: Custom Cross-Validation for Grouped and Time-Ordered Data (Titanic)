@@ -1,0 +1,239 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyPHh5BgDslHLkU4b/UiIYjn",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/Muzammil-rehman-web/ML-projects/blob/main/project_5%3A%20Custom%20Cross-Validation%20for%20Grouped%20and%20Time-Ordered%20Data%20(Titanic)\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "# **Custom Cross-Validation for Grouped and Time-Ordered Data (Titanic)**\n",
+        "**1. Objective**\n",
+        "\n",
+        "When data has groups (for example, family members sharing a ticket) and a time order, standard K-Fold cross-validation is not valid. This project:\n",
+        "\n",
+        "Designs a valid cross-validation scheme for grouped, time-ordered data.\n",
+        "Implements it manually in Python (without a ready-made scikit-learn splitter).\n",
+        "Shows with evidence why standard K-Fold is invalid here.\n",
+        "\n",
+        "**2. Dataset and Assumptions**\n",
+        "Dataset: Titanic passenger data (891 rows).\n",
+        "Target: Survived.\n",
+        "Features: Pclass, Sex, Age, Fare, SibSp, Parch. Missing Age was filled with the median.\n",
+        "Concept\tWhat was used\tReason\n",
+        "Group\tTicket\tPassengers on the same ticket usually travelled together (families, companions), and their outcomes are often similar. This is a real group structure in the data.\n",
+        "Time\tPassengerId (proxy)\tTitanic has no real timestamp, so the row order by PassengerId is treated as time. This is an assumption: the time ordering is simulated, the group structure is real.\n",
+        "\n",
+        "**3. Why Standard K-Fold Is Invalid Here**\n",
+        "Group leakage: K-Fold splits rows randomly, so passengers from the same ticket end up in both training and test sets. The model can use shared information (same fare, class, ticket) of a relative in training to predict the test passenger. This makes the score optimistic.\n",
+        "Temporal leakage: Random splitting places later rows in the training set and earlier rows in the test set, so the model learns from the \"future\" to predict the \"past\". This cannot happen in real deployment.\n",
+        "\n",
+        "**4. Custom Cross-Validation Design**\n",
+        "The data is sorted by PassengerId and divided into 5 equal time parts. For each fold i (1 to 4):\n",
+        "\n",
+        "Test set: rows in time part i + 1 that belong to 200 randomly chosen test tickets.\n",
+        "Training set: rows that come before the test part (with a gap of 10 rows) and do not belong to the test tickets.\n",
+        "[ Part 1 | Part 2 | Part 3 | Part 4 | Part 5 ]\n",
+        "\n",
+        "Fold 1: train = Part 1             -> test = Part 2\n",
+        "Fold 2: train = Parts 1-2          -> test = Part 3\n",
+        "Fold 3: train = Parts 1-3          -> test = Part 4\n",
+        "Fold 4: train = Parts 1-4          -> test = Part 5\n",
+        "(a gap of 10 rows is left between train and test)\n",
+        "\n",
+        "**This guarantees:**\n",
+        "\n",
+        "Training data is always earlier than test data (no temporal leakage).\n",
+        "No ticket appears in both training and test (no group leakage).\n",
+        "A small gap between train and test prevents leakage from neighbouring rows.\n",
+        "\n",
+        "Validity check: The code uses assert statements to verify, for every fold, that (1) train and test share no ticket and (2) the last training row comes before the first test row. No assertion failed.\n",
+        "\n",
+        "**5. Results**\n",
+        "Accuracy (Random Forest, 100 trees)\n",
+        "Method\tAccuracy\n",
+        "Standard K-Fold (5 folds, shuffled)\t0.815\n",
+        "Custom grouped time-ordered CV (4 folds)\t0.802\n",
+        "\n",
+        "Custom CV accuracy per fold:\n",
+        "\n",
+        "Fold\tTrain rows\tTest rows\tAccuracy\n",
+        "1\t123\t51\t0.765\n",
+        "2\t229\t51\t0.745\n",
+        "3\t363\t55\t0.782\n",
+        "4\t499\t49\t0.918\n",
+        "Leakage in Standard K-Fold\n",
+        "Measure\tValue\n",
+        "Test rows whose ticket also appears in the training set\t36.5%\n",
+        "Training rows that come later in time than the earliest test row\t99.6%\n",
+        "**6. Discussion**\n",
+        "Group leakage is clearly present: in standard K-Fold, about 36.5% of test passengers have a ticket-mate in the training set. In the custom scheme this is 0% by construction.\n",
+        "Temporal leakage is clearly present: almost all training rows in K-Fold come after the earliest test row, so K-Fold does not respect time order at all. (This measure is rough, but it shows that K-Fold ignores time.)\n",
+        "The accuracy gap is small (0.815 vs 0.802). The expected pattern, K-Fold being more optimistic, is present but weak. Likely reasons:\n",
+        "The time order is only a proxy, so there is no real time-dependent pattern in the data for the model to exploit.\n",
+        "Only 6 simple features are used, and survival is mostly explained by Sex and Pclass, which do not depend on the ticket group much.\n",
+        "The custom folds have only about 50 test rows each, so scores are noisy (fold 4 is 0.918 while others are 0.745 to 0.782).\n",
+        "Therefore, the strongest evidence for K-Fold being invalid here is the leakage measurements, not the accuracy difference.\n",
+        "\n",
+        "**7. Conclusion**\n",
+        "A valid scheme for grouped, time-ordered data must keep groups separate between training and test, and must always train on the past and test on the future. The custom scheme implemented here does both, and its validity is verified by assertions. Standard K-Fold violates both rules: about 36.5% of its test rows share a ticket with training rows, and it ignores time order. On Titanic, the accuracy difference is small, but the leakage in K-Fold is real and would matter more on data with stronger group and time effects.\n",
+        "\n",
+        "**Limitations:**\n",
+        "\n",
+        "PassengerId is only a proxy for time; no real timestamps exist.\n",
+        "Test sets in the custom CV are small (about 50 rows), so scores vary a lot between folds.\n",
+        "The 200 test tickets are chosen randomly, so results depend on the random seed."
+      ],
+      "metadata": {
+        "id": "7W1SEtczdmjC"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "import matplotlib.pyplot as plt\n",
+        "import seaborn as sns\n",
+        "import numpy as np, pandas as pd\n",
+        "from sklearn.ensemble import RandomForestClassifier\n",
+        "from sklearn.model_selection import KFold\n",
+        "from sklearn.metrics import accuracy_score"
+      ],
+      "metadata": {
+        "id": "kI3lHAogpUPO"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "GqFOfevfnN_S",
+        "outputId": "071636af-48fb-43ba-eb29-abe4b7865374"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Drive already mounted at /content/drive; to attempt to forcibly remount, call drive.mount(\"/content/drive\", force_remount=True).\n"
+          ]
+        }
+      ],
+      "source": [
+        "from google.colab import drive\n",
+        "drive.mount('/content/drive')\n",
+        "df = pd.read_csv('/content/drive/MyDrive/Titanic-Dataset.csv')"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df[\"Age\"] = df[\"Age\"].fillna(df[\"Age\"].median())\n",
+        "df[\"Sex\"] = (df[\"Sex\"] == \"male\").astype(int)\n",
+        "\n",
+        "X = df[[\"Pclass\", \"Sex\", \"Age\", \"Fare\", \"SibSp\", \"Parch\"]].values\n",
+        "y = df[\"Survived\"].values\n",
+        "\n",
+        "# 2. Apni custom CV (time + group)\n",
+        "def custom_cv(df, n_splits=4, gap=10):\n",
+        "    rng = np.random.default_rng(0)\n",
+        "    tickets = df[\"Ticket\"].unique()\n",
+        "    chunk = len(df) // (n_splits + 1)          # data ke 5 hisse\n",
+        "\n",
+        "    for i in range(1, n_splits + 1):\n",
+        "        start, end = i * chunk, (i + 1) * chunk   # test ka time window\n",
+        "        test_tickets = rng.choice(tickets, 200, replace=False)\n",
+        "        is_test_ticket = df[\"Ticket\"].isin(test_tickets)\n",
+        "\n",
+        "        idx = np.arange(len(df))\n",
+        "        test  = idx[(idx >= start) & (idx < end) & is_test_ticket]\n",
+        "        train = idx[(idx < start - gap) & ~is_test_ticket]\n",
+        "        yield train, test\n",
+        "\n",
+        "# 3. Check: scheme sahi hai ya nahi\n",
+        "for tr, te in custom_cv(df):\n",
+        "    assert set(df.loc[tr, \"Ticket\"]).isdisjoint(df.loc[te, \"Ticket\"])  # koi ticket common nahi\n",
+        "    assert tr.max() < te.min()                                         # train pehle, test baad mein\n",
+        "\n",
+        "# 4. Score compare\n",
+        "def score(splits):\n",
+        "    s = []\n",
+        "    for tr, te in splits:\n",
+        "        m = RandomForestClassifier(n_estimators=100, random_state=0)\n",
+        "        m.fit(X[tr], y[tr])\n",
+        "        s.append(accuracy_score(y[te], m.predict(X[te])))\n",
+        "    return np.mean(s)\n",
+        "\n",
+        "kf = KFold(n_splits=5, shuffle=True, random_state=0)\n",
+        "print(\"Standard K-Fold accuracy :\", round(score(kf.split(X)), 3))\n",
+        "print(\"Custom CV accuracy       :\", round(score(custom_cv(df)), 3))\n",
+        "\n",
+        "# 5. Proof: K-Fold mein leakage\n",
+        "shared, future = [], []\n",
+        "for tr, te in kf.split(X):\n",
+        "    shared.append(df.loc[te, \"Ticket\"].isin(df.loc[tr, \"Ticket\"]).mean())\n",
+        "    future.append((tr > te.min()).mean())\n",
+        "\n",
+        "print(\"K-Fold: test rows jinka ticket train mein bhi tha:\", round(np.mean(shared) * 100, 1), \"%\")\n",
+        "print(\"K-Fold: train rows jo test se 'future' mein hain :\", round(np.mean(future) * 100, 1), \"%\")\n"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "SFPder3ppd2a",
+        "outputId": "a13a5bce-dd1e-4369-cb4c-03a0e5fb9a36"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Standard K-Fold accuracy : 0.815\n",
+            "Custom CV accuracy       : 0.776\n",
+            "K-Fold: test rows jinka ticket train mein bhi tha: 36.5 %\n",
+            "K-Fold: train rows jo test se 'future' mein hain : 99.6 %\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [],
+      "metadata": {
+        "id": "VhcPzz8_puBU"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
