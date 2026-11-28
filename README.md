@@ -5,9 +5,6 @@ Welcome to my Machine Learning repository! This project showcases 15 distinct Ma
 The goal of this repository is to demonstrate end-to-end ML problem-solving—ranging from data leakage and missing data mechanisms to model calibration, fairness, and causal inference.
 
 📂 List of Projects
-
-(Note: Make sure all files in your repository end with .ipynb and match the exact filenames below so these links work directly!)
-
 #	Project Title	Focus Area	Notebook Link
 01	Data Leakage Detection	Identifying and preventing target leakage	View Notebook
 02	Missing Data Mechanism Analysis	Handling MCAR, MAR, and MNAR missingness	View Notebook
