@@ -1,0 +1,178 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyMBJdAVXom87QL+/BhG3Mm4",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/Muzammil-rehman-web/ML-projects/blob/main/project_6%3A%20Bias%20%26%20Fairness%20Evaluation\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "# Bias & Fairness Evaluation on the Titanic Dataset\n",
+        "1. **Objective**:\n",
+        "\n",
+        "The goal of this project is to check whether a machine learning model treats two groups (male and female passengers) fairly, find where the bias comes from, reduce it using a mitigation technique, and compare the results before and after.\n",
+        "\n",
+        "2. **Dataset and Assumptions**\n",
+        "Dataset: Titanic passenger data (891 rows).\n",
+        "Target: Survived (1 = survived, 0 = did not survive).\n",
+        "Sensitive attribute: Sex (0 = female, 1 = male).\n",
+        "Assumption: The assignment is written for loan approval. Since the Titanic dataset has no loan data, \"survived\" is treated as the positive outcome (like \"loan approved\"). The fairness methodology is the same.\n",
+        "3. **Data Preparation**:\n",
+        "Missing values in Age were filled with the median.\n",
+        "Sex was converted to numbers (male = 1, female = 0).\n",
+        "Features used: Pclass, Sex, Age, Fare, SibSp, Parch.\n",
+        "The data was split into 70% training and 30% testing.\n",
+        "4. **Fairness Metrics**:\n",
+        "Demographic Parity Difference The difference between the positive prediction rate of males and females. A value close to 0 means the model is fair.\n",
+        "Equalized Odds Difference The larger of two gaps between males and females: the gap in true positive rate (people who survived and were predicted correctly) and the gap in false positive rate (people who did not survive but were predicted as survived). A value close to 0 means the model is fair.\n",
+        "\n",
+        "5. **Method**<></br>\n",
+        "Trained a Logistic Regression model to predict survival (baseline).\n",
+        "Measured accuracy, demographic parity difference and equalized odds difference on the test set.\n",
+        "Applied Reweighing as the mitigation technique. Each (sex, survival) combination gets a weight: weight = P(sex) x P(survival) / P(sex and survival) Combinations that are rare in the data get higher weights, so sex and survival become independent in the training data.\n",
+        "Retrained the model with these weights and measured the same metrics again.\n",
+        "6. **Results**\n",
+        "Survival rate in the original data:\n",
+        "Group\tSurvival rate\n",
+        "Female\t0.742\n",
+        "Male\t0.189\n",
+        "Model comparison on the test set:\n",
+        "Model\tAccuracy\tDemographic Parity Diff\tEqualized Odds Diff\n",
+        "Before (normal model)\t0.799\t0.834\t0.750\n",
+        "After (reweighing)\t0.746\t0.218\t0.156\n",
+        "\n",
+        "7. **Sources of Bias**\n",
+        "Historical bias in the data: Females survived far more often than males (74% vs 19%) because of the \"women and children first\" rescue policy. The model learns this pattern directly.\n",
+        "Proxy features (possible): Features such as Fare, Pclass or a passenger's title in the name (Mr, Mrs, Miss) can carry information about sex, so removing the Sex column alone may not remove the bias. This was not tested in this version of the code.\n",
+        "Representation imbalance: The data has more males (577) than females (314).\n",
+        "\n",
+        "8. **Impact of Mitigation**\n",
+        "Demographic parity difference dropped from 0.834 to 0.218.\n",
+        "Equalized odds difference dropped from 0.750 to 0.156.\n",
+        "Accuracy dropped from 0.799 to 0.746 (about 5 points).\n",
+        "This shows the fairness vs accuracy tradeoff: the model becomes much fairer but gives up some accuracy, because it no longer follows the biased historical pattern completely. The model is still not perfectly fair (the differences are not 0).\n",
+        "\n",
+        "9. **Conclusion**\n",
+        "The Titanic data has strong sex-based bias, and a standard model reproduces it.\n",
+        "Reweighing reduced both fairness gaps by a large amount with a small loss in accuracy.\n",
+        "Limitations: Results come from a single train/test split, so numbers can change slightly with a different split. Also, Titanic survival is not a real decision-making system, so the bias here reflects a historical rescue policy and not unfair treatment by a lender."
+      ],
+      "metadata": {
+        "id": "zzbtDHEQEARl"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import pandas as pd\n",
+        "from sklearn.linear_model import LogisticRegression\n",
+        "from sklearn.model_selection import train_test_split\n",
+        "\n",
+        "# data\n",
+        "df = pd.read_csv(\"https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv\")\n",
+        "df[\"Age\"] = df[\"Age\"].fillna(df[\"Age\"].median())\n",
+        "df[\"Sex\"] = df[\"Sex\"].map({\"male\": 1, \"female\": 0})\n",
+        "\n",
+        "X = df[[\"Pclass\", \"Sex\", \"Age\", \"Fare\", \"SibSp\", \"Parch\"]]\n",
+        "y = df[\"Survived\"]\n",
+        "\n",
+        "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)\n",
+        "\n",
+        "# model (before)\n",
+        "model = LogisticRegression(max_iter=1000)\n",
+        "model.fit(X_train, y_train)\n",
+        "pred = model.predict(X_test)\n",
+        "\n",
+        "# seprating male female\n",
+        "male = X_test[\"Sex\"] == 1\n",
+        "female = X_test[\"Sex\"] == 0\n",
+        "\n",
+        "# demographic parity\n",
+        "dp = abs(pred[male].mean() - pred[female].mean())\n",
+        "\n",
+        "# equalized odds\n",
+        "tpr_m = pred[male & (y_test == 1)].mean()\n",
+        "tpr_f = pred[female & (y_test == 1)].mean()\n",
+        "fpr_m = pred[male & (y_test == 0)].mean()\n",
+        "fpr_f = pred[female & (y_test == 0)].mean()\n",
+        "eo = max(abs(tpr_m - tpr_f), abs(fpr_m - fpr_f))\n",
+        "\n",
+        "print(\"BEFORE\")\n",
+        "print(\"Accuracy:\", (pred == y_test).mean())\n",
+        "print(\"Demographic parity diff:\", dp)\n",
+        "print(\"Equalized odds diff:\", eo)\n",
+        "\n",
+        "#reweighing (bias)\n",
+        "weights = pd.Series(1.0, index=X_train.index)\n",
+        "for sex in [0, 1]:\n",
+        "    for surv in [0, 1]:\n",
+        "        group = (X_train[\"Sex\"] == sex) & (y_train == surv)\n",
+        "        expected = (X_train[\"Sex\"] == sex).mean() * (y_train == surv).mean()\n",
+        "        weights[group] = expected / group.mean()\n",
+        "\n",
+        "model2 = LogisticRegression(max_iter=1000)\n",
+        "model2.fit(X_train, y_train, sample_weight=weights)\n",
+        "pred2 = model2.predict(X_test)\n",
+        "\n",
+        "dp2 = abs(pred2[male].mean() - pred2[female].mean())\n",
+        "tpr_m = pred2[male & (y_test == 1)].mean()\n",
+        "tpr_f = pred2[female & (y_test == 1)].mean()\n",
+        "fpr_m = pred2[male & (y_test == 0)].mean()\n",
+        "fpr_f = pred2[female & (y_test == 0)].mean()\n",
+        "eo2 = max(abs(tpr_m - tpr_f), abs(fpr_m - fpr_f))\n",
+        "\n",
+        "print(\"\\nAFTER\")\n",
+        "print(\"Accuracy:\", (pred2 == y_test).mean())\n",
+        "print(\"Demographic parity diff:\", dp2)\n",
+        "print(\"Equalized odds diff:\", eo2)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "S-vJXqxKAL3X",
+        "outputId": "8f3dbc13-9007-4fdf-9db8-a2165f45a3f4"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "BEFORE\n",
+            "Accuracy: 0.7985074626865671\n",
+            "Demographic parity diff: 0.8339011415934493\n",
+            "Equalized odds diff: 0.75\n",
+            "\n",
+            "AFTER\n",
+            "Accuracy: 0.746268656716418\n",
+            "Demographic parity diff: 0.21815791046560273\n",
+            "Equalized odds diff: 0.15590092277804757\n"
+          ]
+        }
+      ]
+    }
+  ]
+}
