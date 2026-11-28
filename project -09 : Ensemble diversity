@@ -1,0 +1,234 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyN2rNtuEJjNVeS0fLxBBNF3",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/Muzammil-rehman-web/ML-projects/blob/main/project%20-09%20%3A%20Ensemble%20diversity\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "# Ensemble Diversity Analysis (Titanic)\n",
+        "**1. Objective**\n",
+        "\n",
+        "An ensemble combines several models into one decision. It only helps when the models make different mistakes. If all models think alike, combining them adds little. This project:\n",
+        "\n",
+        "Builds an ensemble of several different models.\n",
+        "Measures the correlation between the models' predictions.\n",
+        "Removes a redundant model (one that is almost a copy of another).\n",
+        "Evaluates how the ensemble performance changes.\n",
+        "2. Dataset and Setup\n",
+        "Dataset: Titanic passenger data (891 rows), target Survived.\n",
+        "Features: Pclass, Sex, Age, Fare, SibSp, Parch. Missing Age was filled with the median, Sex was converted to numbers, and features were standardized.\n",
+        "Split: 70% training and 30% testing.\n",
+        "\n",
+        "**3. Models**\n",
+        "\n",
+        "Six different models were trained on the same training data:\n",
+        "\n",
+        "***Model\tType***\n",
+        "1. Logistic Regression\tLinear\n",
+        "2. Random Forest\tBagged trees\n",
+        "3. Extra Trees\tBagged trees (more random)\n",
+        "3. Gradient Boosting\tBoosted trees\n",
+        "4. K-Nearest Neighbours\tDistance based\n",
+        "5. Gaussian Naive Bayes\tProbabilistic\n",
+        "\n",
+        "**4. Method**\n",
+        "Each model produced the probability of survival for every test passenger.\n",
+        "Correlation between the models' probabilities was computed (a value near 1 means the models behave almost the same).\n",
+        "Ensemble 1: the average of the probabilities of all 6 models (predict \"survived\" if the average is above 0.5).\n",
+        "Redundancy removal: the pair with the highest correlation was identified, and one of them (Extra Trees) was removed.\n",
+        "Ensemble 2: the average of the remaining 5 models.\n",
+        "Accuracy of both ensembles was compared with each single model.\n",
+        "\n",
+        "5. Results **bold text**\n",
+        "Single model accuracy\n",
+        "Model\tAccuracy\n",
+        "Random Forest\t0.832\n",
+        "Gradient Boosting\t0.825\n",
+        "Logistic Regression\t0.802\n",
+        "Extra Trees\t0.799\n",
+        "KNN\t0.784\n",
+        "Naive Bayes\t0.784\n",
+        "\n",
+        "**Correlation between model probabilities**\n",
+        "\n",
+        "\tLogReg\tRandForest\tExtraTrees\tGradBoost\tKNN\tNaiveBayes\n",
+        "LogReg\t1.00\t0.83\t0.78\t0.90\t0.82\t0.92\n",
+        "RandForest\t0.83\t1.00\t0.97\t0.91\t0.91\t0.81\n",
+        "ExtraTrees\t0.78\t0.97\t1.00\t0.86\t0.86\t0.75\n",
+        "GradBoost\t0.90\t0.91\t0.86\t1.00\t0.87\t0.86\n",
+        "KNN\t0.82\t0.91\t0.86\t0.87\t1.00\t0.80\n",
+        "NaiveBayes\t0.92\t0.81\t0.75\t0.86\t0.80\t1.00\n",
+        "\n",
+        "**Ensemble performance**\n",
+        "Model / Ensemble\tAccuracy\n",
+        "Best single model (Random Forest)\t0.832\n",
+        "Ensemble of all 6 models\t0.840\n",
+        "Ensemble of 5 models (Extra Trees removed)\t0.810\n",
+        "\n",
+        "**6. Discussion**\n",
+        "\n",
+        "Correlation is high between all models (0.75 to 0.97). All models used the same data and the same six features, so they reason in a similar way. This means the diversity in this ensemble is low.\n",
+        "Random Forest and Extra Trees are almost copies of each other (correlation 0.97). Both are ensembles of decision trees, so this is expected, and it makes Extra Trees the natural candidate for removal.\n",
+        "The ensemble of all 6 models (0.840) was slightly better than the best single model (0.832). The gain is small. The test set has only 268 rows, so a difference of less than one percentage point may be due to chance. In another run with a different split, the ensemble was not better than the best single model.\n",
+        "Removing the redundant model did not improve accuracy. It dropped from 0.840 to 0.810. Removing a redundant model makes the ensemble smaller and faster, but it does not guarantee higher accuracy. Extra Trees still contributed some different information, even with a 0.97 correlation.\n",
+        "\n",
+        "**7. Conclusion**\n",
+        "\n",
+        "The models in this ensemble are highly correlated because they share the same data and features, so the diversity is limited. The ensemble gave a small gain over the best single model, but this gain is within the range of chance on a small test set. Removing the most redundant model reduced the accuracy in this run, so redundancy removal should be treated as a trade-off between ensemble size and accuracy, not as a guaranteed improvement. To get more diversity, models should use different features, different parts of the data, or very different algorithms."
+      ],
+      "metadata": {
+        "id": "GHWt1UrEABkM"
+      }
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "5FHYTI15-pMn"
+      },
+      "outputs": [],
+      "source": [
+        "import pandas as pd\n",
+        "from sklearn.linear_model import LogisticRegression\n",
+        "from sklearn.ensemble import RandomForestClassifier, ExtraTreesClassifier, GradientBoostingClassifier\n",
+        "from sklearn.neighbors import KNeighborsClassifier\n",
+        "from sklearn.naive_bayes import GaussianNB\n",
+        "from sklearn.preprocessing import StandardScaler\n",
+        "from sklearn.model_selection import train_test_split\n",
+        "\n",
+        "# data\n",
+        "df = pd.read_csv(\"https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv\")\n",
+        "df[\"Age\"] = df[\"Age\"].fillna(df[\"Age\"].median())\n",
+        "df[\"Sex\"] = df[\"Sex\"].map({\"male\": 1, \"female\": 0})\n",
+        "\n",
+        "X = df[[\"Pclass\", \"Sex\", \"Age\", \"Fare\", \"SibSp\", \"Parch\"]]\n",
+        "y = df[\"Survived\"]\n",
+        "X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)\n",
+        "\n",
+        "sc = StandardScaler().fit(X_train)\n",
+        "X_train = sc.transform(X_train)\n",
+        "X_test = sc.transform(X_test)\n",
+        "\n"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 6 models\n",
+        "lr = LogisticRegression(max_iter=1000).fit(X_train, y_train)\n",
+        "rf = RandomForestClassifier(random_state=0).fit(X_train, y_train)\n",
+        "et = ExtraTreesClassifier(random_state=0).fit(X_train, y_train)\n",
+        "gb = GradientBoostingClassifier(random_state=0).fit(X_train, y_train)\n",
+        "knn = KNeighborsClassifier().fit(X_train, y_train)\n",
+        "nb = GaussianNB().fit(X_train, y_train)\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "xr0ORwSyAmcN"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# har model ki probability\n",
+        "probs = pd.DataFrame({\n",
+        "    \"LogReg\": lr.predict_proba(X_test)[:, 1],\n",
+        "    \"RandForest\": rf.predict_proba(X_test)[:, 1],\n",
+        "    \"ExtraTrees\": et.predict_proba(X_test)[:, 1],\n",
+        "    \"GradBoost\": gb.predict_proba(X_test)[:, 1],\n",
+        "    \"KNN\": knn.predict_proba(X_test)[:, 1],\n",
+        "    \"NaiveBayes\": nb.predict_proba(X_test)[:, 1],\n",
+        "})\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "vEcS4XJkAqBv"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 1. har model ki accuracy\n",
+        "print(\"Single model accuracy:\")\n",
+        "for name in probs.columns:\n",
+        "    print(name, round(((probs[name] > 0.5) == y_test.values).mean(), 3))\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "rdCnWMz6Ausv"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 2. correlation\n",
+        "print(\"\\nCorrelation:\")\n",
+        "print(probs.corr().round(2).to_string())\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "wM4jwSKSAwwW"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 3. ensemble: sab models\n",
+        "all_avg = probs.mean(axis=1)\n",
+        "print(\"\\nEnsemble (all 6):\", round(((all_avg > 0.5) == y_test.values).mean(), 3))\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "Uz-ePIZKA0ci"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 4. redundant model hatao (ExtraTrees, kyunke RandForest se bohot milta hai)\n",
+        "less = probs.drop(columns=[\"ExtraTrees\"])\n",
+        "less_avg = less.mean(axis=1)\n",
+        "print(\"Ensemble (5, ExtraTrees removed):\", round(((less_avg > 0.5) == y_test.values).mean(), 3))"
+      ],
+      "metadata": {
+        "id": "AdYWZhoOA2A5"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
