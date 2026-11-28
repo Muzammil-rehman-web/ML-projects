@@ -1,0 +1,220 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyPStxUQKlMgKVQesbwhVuT2",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/Muzammil-rehman-web/ML-projects/blob/main/project-12%3A%20Causal_Inference_vs_Prediction_(Titanic)\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "**Objective**:\n",
+        "\n",
+        "A predictive model answers: \"who is likely to survive?\" A causal analysis answers: \"what would change if we intervened?\" These are different questions and can give different answers. This project:\n",
+        "\n",
+        "Estimates a causal effect using regression and matching.\n",
+        "Compares it with the result of a predictive model.\n",
+        "Explains the discrepancies.\n",
+        "\n",
+        "**2. Setup and Assumptions**\n",
+        "\n",
+        "Item\tChoice\n",
+        "Dataset\tTitanic passenger data (891 rows)\n",
+        "Treatment\tTravelling in first class (1) vs any other class (0)\n",
+        "Outcome\tSurvived\n",
+        "Confounders\tSex, Age, SibSp, Parch (factors that may affect both class and survival)\n",
+        "Prediction model\tRandom Forest using the treatment, the confounders and Fare\n",
+        "\n",
+        "The Titanic data is observational (passengers were not randomly assigned to classes), and the marketing-campaign data in the assignment is replaced by this dataset. The question is treated as: \"Does being in first class raise the chance of survival, after accounting for the passenger's sex, age and family?\"\n",
+        "\n",
+        "Fare is not used as a confounder in the causal methods. Fare is largely a consequence of the passenger class, so adjusting for it would remove part of the effect we want to measure.\n",
+        "\n",
+        "Missing Age values were filled with the median, and Sex was converted to numbers.\n",
+        "\n",
+        "**3. Methods**\n",
+        "\n",
+        "Naive difference: survival rate of first class minus survival rate of the other classes, with no adjustment.\n",
+        "Regression adjustment: a linear regression of Survived on the treatment and the confounders. The coefficient of the treatment is the estimated effect.\n",
+        "Propensity score matching: a logistic regression estimates each passenger's probability of being in first class from the confounders (the propensity score). Each first-class passenger is matched with the non-first-class passenger with the closest propensity score (1 nearest neighbour, with replacement). The effect is the survival difference between the first-class group and its matched group.\n",
+        "Predictive model effect: a Random Forest was trained to predict survival. To get a \"model effect\", every passenger was predicted twice, once with First = 1 and once with First = 0, and the average difference in predicted survival was taken. Feature importances were also recorded.\n",
+        "\n",
+        "**4. Results**\n",
+        "\n",
+        "Survival rates\n",
+        "Group\tSurvival rate\n",
+        "First class\t0.630\n",
+        "Other classes\t0.305\n",
+        "Estimated effect of first class on survival\n",
+        "Method\tEstimated effect\n",
+        "Naive difference\t0.324\n",
+        "Regression adjustment\t0.311\n",
+        "Propensity score matching\t0.301\n",
+        "Predictive model (Random Forest, with Fare)\t0.082\n",
+        "Random Forest feature importance\n",
+        "Feature\tImportance\n",
+        "Fare\t0.318\n",
+        "First class (treatment)\t0.043\n",
+        "Balance check for matching (average of Sex, where 1 = male)\n",
+        "Group\tMean of Sex\n",
+        "First class\t0.565\n",
+        "Other classes (before matching)\t0.674\n",
+        "Matched controls\t0.588\n",
+        "\n",
+        "Matching made the control group more similar to the first-class group in terms of sex.\n",
+        "\n",
+        "The three causal-style estimates agree closely (0.30 to 0.32). Adjusting for sex, age and family size lowered the naive effect only slightly (from 0.324 to about 0.30 to 0.31), because first-class and other passengers do not differ much in these characteristics. Matching also improved the balance of Sex.\n",
+        "The predictive model gives a much smaller \"effect\" (0.082) and a very small importance to the first-class variable (0.043). The reason is that Fare carries almost the same information as the passenger class. The model can get the class information from Fare, so the class column itself looks unimportant. When we change only the First column and keep the real Fare, the model sees an inconsistent passenger (a \"first class\" passenger with a third-class fare), so the change in prediction is small.\n",
+        "This shows the key difference: feature importance and prediction changes in a predictive model d5.\n",
+        "\n",
+        "**6. Conclusion**\n",
+        "\n",
+        "After adjusting for sex, age and family size, first-class passengers had about a 30 to 31 percentage point higher survival rate than other passengers, and this was consistent across regression and matching. A Random Forest suggested a much smaller effect because Fare duplicates the class information, which shows that predictive importance should not be read as a causal effect.\n",
+        "\n",
+        "**Limitations:**\n",
+        "\n",
+        "The causal results rely on the assumption that no important confounder is missing, which cannot be tested from this data.\n",
+        "Only a few confounders were available, and they are weak confounders of class (the adjusted and naive effects are close).\n",
+        "Matching used a single nearest neighbour with replacement and no caliper, so some matches may be poor. It estimates the effect on first-class passengers, while the regression estimates an average effect, so the numbers are not exactly the same quantity.\n",
+        "No confidence intervals were computed, so differences of about 0.01 between methods are not meaningful.\n",
+        "The treatment was defined as first class vs all others, which mixes second and third class together."
+      ],
+      "metadata": {
+        "id": "zvafdQOJ00o9"
+      }
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 1,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "rycXAu2u0e7P",
+        "outputId": "be0efbbd-5219-4fdf-d9cc-20f58fead00f"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Survival 1st class: 0.63  Others: 0.305\n",
+            "Naive effect: 0.324\n",
+            "Regression effect: 0.311\n",
+            "Matching effect: 0.301\n",
+            "Predictive model effect: 0.082\n",
+            "Feature importance (First): 0.043\n",
+            "Feature importance (Fare) : 0.318\n",
+            "\n",
+            "Sex mean  1st class: 0.565  Others: 0.674  Matched: 0.588\n"
+          ]
+        }
+      ],
+      "source": [
+        "import numpy as np\n",
+        "import pandas as pd\n",
+        "from sklearn.linear_model import LinearRegression, LogisticRegression\n",
+        "from sklearn.neighbors import NearestNeighbors\n",
+        "from sklearn.ensemble import RandomForestClassifier\n",
+        "\n",
+        "# data\n",
+        "df = pd.read_csv(\"https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv\")\n",
+        "df[\"Age\"] = df[\"Age\"].fillna(df[\"Age\"].median())\n",
+        "df[\"Sex\"] = df[\"Sex\"].map({\"male\": 1, \"female\": 0})\n",
+        "df[\"First\"] = (df[\"Pclass\"] == 1).astype(int)      # treatment: 1st class\n",
+        "\n",
+        "confounders = [\"Sex\", \"Age\", \"SibSp\", \"Parch\"]\n",
+        "T = df[\"First\"]\n",
+        "y = df[\"Survived\"]\n",
+        "\n"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 1. naive difference\n",
+        "rate_first = y[T == 1].mean()\n",
+        "rate_other = y[T == 0].mean()\n",
+        "naive = rate_first - rate_other\n",
+        "print(\"Survival 1st class:\", round(rate_first, 3), \" Others:\", round(rate_other, 3))\n",
+        "print(\"Naive effect:\", round(naive, 3))\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "S6p-a-3x1qNy"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 2. regression adjustment\n",
+        "reg = LinearRegression().fit(df[[\"First\"] + confounders], y)\n",
+        "reg_effect = reg.coef_[0]\n",
+        "print(\"Regression effect:\", round(reg_effect, 3))\n",
+        "\n",
+        "# 3. matching (propensity score)\n",
+        "ps_model = LogisticRegression(max_iter=1000).fit(df[confounders], T)\n",
+        "df[\"ps\"] = ps_model.predict_proba(df[confounders])[:, 1]\n",
+        "\n",
+        "treated = df[T == 1]\n",
+        "control = df[T == 0]\n",
+        "nn = NearestNeighbors(n_neighbors=1).fit(control[[\"ps\"]])\n",
+        "idx = nn.kneighbors(treated[[\"ps\"]])[1].flatten()\n",
+        "matched = control.iloc[idx]\n",
+        "match_effect = treated[\"Survived\"].mean() - matched[\"Survived\"].mean()\n",
+        "print(\"Matching effect:\", round(match_effect, 3))\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "mQvuBExE1sy-"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 4. predictive model (Fare ke saath)\n",
+        "X = df[[\"First\", \"Sex\", \"Age\", \"SibSp\", \"Parch\", \"Fare\"]]\n",
+        "rf = RandomForestClassifier(n_estimators=100, random_state=0).fit(X, y)\n",
+        "X1 = X.copy(); X1[\"First\"] = 1\n",
+        "X0 = X.copy(); X0[\"First\"] = 0\n",
+        "pred_effect = rf.predict_proba(X1)[:, 1].mean() - rf.predict_proba(X0)[:, 1].mean()\n",
+        "print(\"Predictive model effect:\", round(pred_effect, 3))\n",
+        "print(\"Feature importance (First):\", round(rf.feature_importances_[0], 3))\n",
+        "print(\"Feature importance (Fare) :\", round(rf.feature_importances_[5], 3))\n",
+        "\n",
+        "# balance check (Sex mean)\n",
+        "print(\"\\nSex mean  1st class:\", round(treated[\"Sex\"].mean(), 3),\n",
+        "      \" Others:\", round(control[\"Sex\"].mean(), 3), \" Matched:\", round(matched[\"Sex\"].mean(), 3))"
+      ],
+      "metadata": {
+        "id": "0kDN7eB-1w_1"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
