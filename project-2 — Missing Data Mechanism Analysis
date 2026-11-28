@@ -1,0 +1,246 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyNVBcjLN/Zuh4xOs7f6e3OO",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/Muzammil-rehman-web/ML-projects/blob/main/project-2%20%E2%80%94%20Missing%20Data%20Mechanism%20Analysis\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "# Missing Data Mechanism Analysis\n",
+        "1. Project objectives\n",
+        "1. Determine whether missingness is MCAR, MAR, or MNAR.\n",
+        "2. Use statistical tests and visual diagnostics.\n",
+        "3. Implement two imputation strategies and compare their downstream model impact."
+      ],
+      "metadata": {
+        "id": "iBhmBowEP--O"
+      }
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "CWITXuoARWiQ"
+      },
+      "outputs": [],
+      "source": [
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "import matplotlib.pyplot as plt\n",
+        "import seaborn as sns\n"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "load data form my drive:"
+      ],
+      "metadata": {
+        "id": "2aJHrB8lSlQh"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "from google.colab import drive\n",
+        "drive.mount('/content/drive')"
+      ],
+      "metadata": {
+        "id": "LoVo2n93RvfU",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "outputId": "4735f149-10ab-4d7c-84e5-3e787b20ec7f"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Mounted at /content/drive\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df = pd.read_csv('/content/drive/MyDrive/Titanic-Dataset.csv')"
+      ],
+      "metadata": {
+        "id": "J0hxCPuRSkiv"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "print(\"Dataset Shape:\", df.shape)\n",
+        "\n",
+        "print(\"Missing Values in Each Column:\")\n",
+        "\n",
+        "print(df.isnull().sum())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "wi5Ik0l0UEtB",
+        "outputId": "97a104d7-cd19-4af2-b4d3-12b8e8eda0c5"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Dataset Shape: (891, 12)\n",
+            "Missing Values in Each Column:\n",
+            "PassengerId      0\n",
+            "Survived         0\n",
+            "Pclass           0\n",
+            "Name             0\n",
+            "Sex              0\n",
+            "Age            177\n",
+            "SibSp            0\n",
+            "Parch            0\n",
+            "Ticket           0\n",
+            "Fare             0\n",
+            "Cabin          687\n",
+            "Embarked         2\n",
+            "dtype: int64\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "Using a special library called ydata profiling ‼"
+      ],
+      "metadata": {
+        "id": "yV_vMaV-TCNI"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "!pip install \"numpy<=2.3.5\" --force-reinstall"
+      ],
+      "metadata": {
+        "id": "FbPiLBLHSq_a"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "!pip install ydata-profiling"
+      ],
+      "metadata": {
+        "id": "cLLg1FhQSsDw"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import pandas as pd\n",
+        "from ydata_profiling import ProfileReport"
+      ],
+      "metadata": {
+        "id": "UWGf5yFfTSkT"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "profile = ProfileReport(df, title=\"Profiling Report\")"
+      ],
+      "metadata": {
+        "id": "cVAuGLViTUXA"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "taking a html report:"
+      ],
+      "metadata": {
+        "id": "tlnjyqySTwmC"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "profile.to_file(\"report.html\")"
+      ],
+      "metadata": {
+        "id": "-ldJbZKwTwBj"
+      },
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "manually making the sns states:"
+      ],
+      "metadata": {
+        "id": "2PpmD0wvUkn9"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "plt.figure(figsize=(12, 6))\n",
+        "\n",
+        "sns.heatmap(\n",
+        "    df.isnull(),\n",
+        "    cbar=False,\n",
+        "    cmap=\"viridis\"\n",
+        ")\n",
+        "\n",
+        "plt.title(\"Missing Values Visualization\")\n",
+        "\n",
+        "plt.show()"
+      ],
+      "metadata": {
+        "id": "TIQirI0GUqJl"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
