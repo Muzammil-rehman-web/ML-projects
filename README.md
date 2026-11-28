@@ -9,7 +9,7 @@ The goal of this repository is to demonstrate end-to-end ML problem-solving—ra
 01. Data Leakage Detection	Identifying and preventing target leakage	[View Notebook](./project_01_Data_leakage_detection.ipynb)
 
 
-02.	Missing Data Mechanism Analysis	Handling MCAR, MAR, and MNAR missingness	[View Notebook](./project_02_Missing_Data_detection.ipynb)
+02.	Missing Data Mechanism Analysis	Handling MCAR, MAR, and MNAR missingness	
 
 
 03.	Covariate Shift Detection	Identifying unstable features & performance drops	View Notebook
